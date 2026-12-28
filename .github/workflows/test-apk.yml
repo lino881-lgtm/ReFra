@@ -5,6 +5,12 @@ on:
   push:
     branches:
       - feature/natural-mosaic
+    paths:
+      - '.github/workflows/test-apk.yml'
+
+concurrency:
+  group: refra-test-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
