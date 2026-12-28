@@ -264,6 +264,7 @@ fun TimelineMediaContent(
         mappedData = mappedData,
         columns = mosaicPinchState.currentColumns,
         allowHeaders = timelineGroupByDate,
+                                metadataState = metadataState,
     )
     val stickyHeaderLabel = rememberStickyHeaderLabel(
         gridState = mosaicGridState,
@@ -306,6 +307,7 @@ fun TimelineMediaContent(
                     mappedData = mappedData,
                     columns = currentColumns,
                     allowHeaders = timelineGroupByDate,
+                            metadataState = metadataState,
                     leadingItemCount = if (aboveGridContent != null) 1 else 0,
                     dateSource = mediaState.value.dateSource,
                 ),
