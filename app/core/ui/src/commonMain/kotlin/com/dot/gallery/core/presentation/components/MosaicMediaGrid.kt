@@ -581,8 +581,7 @@ fun <T : Media> MosaicMediaGrid(
                                                         allowAnimation = canAnimate,
                                                         media = mi.media,
                                                         animatedVisibilityScope = animatedContentScope,
-                                                    )
-                                                    .then(if (animateItems) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = if (scrolling) null else spring()) else Modifier),
+                                                    ),
                                                 media = mi.media,
                                                 stackCount = mi.stackCount,
                                                 isCloudGroup = mi.isCloudGroup,
