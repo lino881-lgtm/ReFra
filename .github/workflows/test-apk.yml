@@ -1,4 +1,4 @@
-name: ReFra test APK - Natural Mosaic (final)
+name: ReFra test APK # retry after pinch-gesture compile fix - Natural Mosaic (final)
 
 on:
   workflow_dispatch:
