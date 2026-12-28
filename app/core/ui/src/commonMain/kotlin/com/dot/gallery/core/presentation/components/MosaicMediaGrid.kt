@@ -557,10 +557,12 @@ fun <T : Media> MosaicMediaGrid(
                     is MosaicDisplayItem.NaturalRowItem -> {
                         val rowAspectSum = item.aspectRatios.sum()
                         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                            val rowHeight = maxWidth / maxOf(rowAspectSum, safeColumns.toFloat())
+                            val rowSpacing = 1.dp
+                            val availableWidth = maxWidth - rowSpacing * (item.mediaItems.size - 1)
+                            val rowHeight = availableWidth / maxOf(rowAspectSum, safeColumns.toFloat())
                             Row(
                                 modifier = Modifier.fillMaxWidth().height(rowHeight),
-                                horizontalArrangement = Arrangement.spacedBy(1.dp),
+                                horizontalArrangement = Arrangement.spacedBy(rowSpacing),
                             ) {
                                 item.mediaItems.forEachIndexed { index, mi ->
                                     val ratio = item.aspectRatios[index]
