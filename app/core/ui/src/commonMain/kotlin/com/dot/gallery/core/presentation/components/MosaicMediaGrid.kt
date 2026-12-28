@@ -566,34 +566,39 @@ fun <T : Media> MosaicMediaGrid(
                             ) {
                                 item.mediaItems.forEachIndexed { index, mi ->
                                     val ratio = item.aspectRatios[index]
-                                    with(sharedTransitionScope) {
-                                        MediaImage(
-                                            modifier = Modifier
-                                                .width(rowHeight * ratio)
-                                                .fillMaxHeight()
-                                                .mediaSharedElement(
-                                                    allowAnimation = canAnimate,
-                                                    media = mi.media,
-                                                    animatedVisibilityScope = animatedContentScope,
-                                                )
-                                                .then(if (animateItems) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = if (scrolling) null else spring()) else Modifier),
-                                            media = mi.media,
-                                            stackCount = mi.stackCount,
-                                            isCloudGroup = mi.isCloudGroup,
-                                            aspectRatio = ratio,
-                                            canClick = { canScroll },
-                                            onMediaClick = { onMediaClick(it) },
-                                            metadataState = metadataState,
-                                            onItemSelect = {
-                                                if (allowSelection) {
-                                                    feedbackManager.vibrate()
-                                                    selector.toggleSelectionById(
-                                                        mediaState = mediaState.value,
-                                                        mediaId = it.id,
+                                    Box(
+                                        modifier = Modifier
+                                            .width(rowHeight * ratio)
+                                            .height(rowHeight),
+                                    ) {
+                                        with(sharedTransitionScope) {
+                                            MediaImage(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .mediaSharedElement(
+                                                        allowAnimation = canAnimate,
+                                                        media = mi.media,
+                                                        animatedVisibilityScope = animatedContentScope,
                                                     )
-                                                }
-                                            },
-                                        )
+                                                    .then(if (animateItems) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = if (scrolling) null else spring()) else Modifier),
+                                                media = mi.media,
+                                                stackCount = mi.stackCount,
+                                                isCloudGroup = mi.isCloudGroup,
+                                                aspectRatio = ratio,
+                                                canClick = { canScroll },
+                                                onMediaClick = { onMediaClick(it) },
+                                                metadataState = metadataState,
+                                                onItemSelect = {
+                                                    if (allowSelection) {
+                                                        feedbackManager.vibrate()
+                                                        selector.toggleSelectionById(
+                                                            mediaState = mediaState.value,
+                                                            mediaId = it.id,
+                                                        )
+                                                    }
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                             }
