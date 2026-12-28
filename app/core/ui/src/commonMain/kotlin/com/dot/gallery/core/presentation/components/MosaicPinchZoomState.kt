@@ -124,9 +124,9 @@ fun MosaicPinchZoomLayout(
                     val touchSlop = viewConfiguration.touchSlop
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
+                        val gestureStartColumnsIndex = state.currentColumnsIndex
                         var zoom = 1f
                         var pastTouchSlop = false
-                        var lastSnapZone = 0
 
                         do {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -143,40 +143,48 @@ fun MosaicPinchZoomLayout(
                                         state.isZooming = true
                                         state.accumulatedScale = 1f
                                         state.zoomProgress = 0f
-                                        lastSnapZone = 0
                                     }
                                 }
 
                                 if (pastTouchSlop && zoomChange != 1f) {
                                     state.accumulatedScale *= zoomChange
-                                    scope.launch {
-                                        state.scaleAnimatable.snapTo(state.accumulatedScale)
-                                    }
-                                    // Update progress: map scale to -1..1
-                                    val s = state.accumulatedScale
-                                    state.zoomProgress = when {
-                                        s > 1f -> ((s - 1f) / 0.15f).coerceIn(0f, 1f)
-                                        s < 1f -> -((1f - s) / 0.15f).coerceIn(0f, 1f)
-                                        else -> 0f
-                                    }
+                                    val scale = state.accumulatedScale
 
-                                    val snapZone = when {
-                                        s > 1.15f && state.currentColumnsIndex < mosaicColumnsList.lastIndex -> 1
-                                        s < 0.85f && (state.currentColumnsIndex > 0 || onPinchOutPastMin != null) -> -1
+                                    // Rebuild the actual grid as the fingers move, rather than
+                                    // waiting until pointer-up. The start index is fixed for the
+                                    // gesture so moving back across a threshold reverses cleanly.
+                                    val steps = when {
+                                        scale >= 1.45f -> 3
+                                        scale >= 1.30f -> 2
+                                        scale >= 1.15f -> 1
+                                        scale <= 0.55f -> -3
+                                        scale <= 0.70f -> -2
+                                        scale <= 0.85f -> -1
                                         else -> 0
                                     }
-                                    if (snapZone != lastSnapZone) {
+                                    val targetIndex = (gestureStartColumnsIndex + steps)
+                                        .coerceIn(0, mosaicColumnsList.lastIndex)
+                                    if (targetIndex != state.currentColumnsIndex) {
+                                        state.updateColumnsIndex(targetIndex)
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                        lastSnapZone = snapZone
                                     }
 
+                                    // Keep a subtle continuous visual response between layout steps.
+                                    scope.launch {
+                                        state.scaleAnimatable.snapTo(1f + (scale - 1f) * 0.12f)
+                                    }
+                                    state.zoomProgress = when {
+                                        scale > 1f -> ((scale - 1f) / 0.15f).coerceIn(0f, 1f)
+                                        scale < 1f -> -((1f - scale) / 0.15f).coerceIn(0f, 1f)
+                                        else -> 0f
+                                    }
                                     event.changes.forEach { it.consume() }
                                 }
                             }
                         } while (!canceled && event.changes.any { it.pressed })
 
                         if (pastTouchSlop && onPinchOutPastMin != null &&
-                            state.accumulatedScale < 0.85f && state.currentColumnsIndex == 0
+                            state.accumulatedScale < 0.85f && gestureStartColumnsIndex == 0
                         ) {
                             state.zoomProgress = 0f
                             haptics.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -186,27 +194,11 @@ fun MosaicPinchZoomLayout(
                                 state.isZooming = false
                             }
                         } else if (pastTouchSlop) {
-                            // Determine target column index based on accumulated scale
-                            val scale = state.accumulatedScale
-                            val targetIndex = if (scale > 1.15f) {
-                                (state.currentColumnsIndex + 1).coerceAtMost(mosaicColumnsList.lastIndex)
-                            } else if (scale < 0.85f) {
-                                (state.currentColumnsIndex - 1).coerceAtLeast(0)
-                            } else {
-                                state.currentColumnsIndex
-                            }
-
-                            val columnsChanged = targetIndex != state.currentColumnsIndex
+                            val columnsChanged = state.currentColumnsIndex != gestureStartColumnsIndex
                             state.zoomProgress = 0f
                             if (columnsChanged) {
                                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                val oldCols = state.currentColumns
-                                state.updateColumnsIndex(targetIndex)
-                                val newCols = state.currentColumns
-                                val compensationScale =
-                                    oldCols.toFloat() / newCols.toFloat()
                                 scope.launch {
-                                    state.scaleAnimatable.snapTo(compensationScale)
                                     state.scaleAnimatable.animateTo(
                                         1f,
                                         spring(
