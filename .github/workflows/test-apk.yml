@@ -1,4 +1,4 @@
-name: ReFra test APK
+name: ReFra test APK - Natural Mosaic
 
 on:
   workflow_dispatch:
