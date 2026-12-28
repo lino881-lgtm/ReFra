@@ -64,6 +64,7 @@ import com.dot.gallery.core.presentation.components.Error
 import com.dot.gallery.domain.model.Media
 import com.dot.gallery.domain.model.MediaItem
 import com.dot.gallery.data.model.MediaMetadataState
+import com.dot.gallery.data.entity.MediaMetadata
 import com.dot.gallery.domain.model.MediaState
 import com.dot.gallery.domain.model.MosaicDisplayItem
 import com.dot.gallery.domain.model.MosaicTilePattern
@@ -230,6 +231,61 @@ fun <T : Media> buildMosaicDisplayItems(
     return result
 }
 
+
+/**
+ * Builds justified rows using the original dimensions collected for each media item.
+ * Missing metadata falls back to a square tile until dimensions become available.
+ */
+fun <T : Media> buildNaturalMosaicDisplayItems(
+    mappedData: List<MediaItem<T>>,
+    columns: Int = 4,
+    metadata: Map<Long, MediaMetadata> = emptyMap(),
+): List<MosaicDisplayItem<T>> {
+    val safeColumns = safeMosaicColumns(columns)
+    val result = ArrayList<MosaicDisplayItem<T>>(mappedData.size)
+    val rowItems = ArrayList<MediaItem.MediaViewItem<T>>(safeColumns + 2)
+    val rowRatios = ArrayList<Float>(safeColumns + 2)
+    var rowRatioSum = 0f
+
+    fun aspectRatio(item: MediaItem.MediaViewItem<T>): Float {
+        val dimensions = metadata[item.media.id] ?: return 1f
+        val width = dimensions.videoWidth?.takeIf { it > 0 } ?: dimensions.imageWidth
+        val height = dimensions.videoHeight?.takeIf { it > 0 } ?: dimensions.imageHeight
+        return if (width > 0 && height > 0) width.toFloat() / height.toFloat() else 1f
+    }
+
+    fun emitRow() {
+        if (rowItems.isEmpty()) return
+        result.add(
+            MosaicDisplayItem.NaturalRowItem(
+                mediaItems = rowItems.toList(),
+                aspectRatios = rowRatios.toList(),
+            )
+        )
+        rowItems.clear()
+        rowRatios.clear()
+        rowRatioSum = 0f
+    }
+
+    for (item in mappedData) {
+        when (item) {
+            is MediaItem.Header -> {
+                emitRow()
+                result.add(MosaicDisplayItem.HeaderItem(item))
+            }
+            is MediaItem.MediaViewItem -> {
+                val ratio = aspectRatio(item)
+                rowItems.add(item)
+                rowRatios.add(ratio)
+                rowRatioSum += ratio
+                if (rowRatioSum >= safeColumns.toFloat()) emitRow()
+            }
+        }
+    }
+    emitRow()
+    return result
+}
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun <T : Media> MosaicMediaGrid(
@@ -265,10 +321,10 @@ fun <T : Media> MosaicMediaGrid(
     }
 
     val safeColumns = safeMosaicColumns(columns)
-    val displayItems = remember(mappedData, allowHeaders, safeColumns) {
+    val displayItems = remember(mappedData, allowHeaders, safeColumns, metadataState.value.metadata) {
         val items = if (allowHeaders) mappedData
             else mappedData.fastFilter { it is MediaItem.MediaViewItem<*> }
-        buildMosaicDisplayItems(items, safeColumns)
+        buildNaturalMosaicDisplayItems(items, safeColumns, metadataState.value.metadataMap)
     }
     KeepAtTopOnPrepend(gridState, displayItems.firstOrNull()?.key)
 
@@ -353,7 +409,51 @@ fun <T : Media> MosaicMediaGrid(
         buildMap<String, List<Long>> {
             for (item in displayItems) {
                 when (item) {
+                    is MosaicDisplayItem.NaturalRowItem -> {
+                        val rowAspectSum = item.aspectRatios.sum()
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val rowHeight = maxWidth / maxOf(rowAspectSum, safeColumns.toFloat())
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(rowHeight),
+                                horizontalArrangement = Arrangement.spacedBy(1.dp),
+                            ) {
+                                item.mediaItems.forEachIndexed { index, mi ->
+                                    val ratio = item.aspectRatios[index]
+                                    with(sharedTransitionScope) {
+                                        MediaImage(
+                                            modifier = Modifier
+                                                .width(rowHeight * ratio)
+                                                .fillMaxHeight()
+                                                .mediaSharedElement(
+                                                    allowAnimation = canAnimate,
+                                                    media = mi.media,
+                                                    animatedVisibilityScope = animatedContentScope,
+                                                )
+                                                .then(if (animateItems) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = if (scrolling) null else spring()) else Modifier),
+                                            media = mi.media,
+                                            stackCount = mi.stackCount,
+                                            isCloudGroup = mi.isCloudGroup,
+                                            aspectRatio = ratio,
+                                            canClick = { canScroll },
+                                            onMediaClick = { onMediaClick(it) },
+                                            metadataState = metadataState,
+                                            onItemSelect = {
+                                                if (allowSelection) {
+                                                    feedbackManager.vibrate()
+                                                    selector.toggleSelectionById(
+                                                        mediaState = mediaState.value,
+                                                        mediaId = it.id,
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     is MosaicDisplayItem.HeaderItem -> {}
+                    is MosaicDisplayItem.NaturalRowItem -> put(item.key, item.mediaItems.map { it.media.id })
                     is MosaicDisplayItem.BigTileItem -> put(item.key, listOf(item.mediaItem.media.id))
                     is MosaicDisplayItem.QuadTileItem -> put(item.key, item.mediaItems.map { it.media.id })
                     is MosaicDisplayItem.PairTileItem -> put(item.key, item.mediaItems.map { it.media.id })
@@ -472,6 +572,7 @@ fun <T : Media> MosaicMediaGrid(
                 contentType = { idx ->
                     when (displayItems[idx]) {
                         is MosaicDisplayItem.HeaderItem -> "header"
+                        is MosaicDisplayItem.NaturalRowItem -> "natural_row"
                         is MosaicDisplayItem.BigTileItem -> "big"
                         is MosaicDisplayItem.QuadTileItem -> "quad"
                         is MosaicDisplayItem.PairTileItem -> "pair"
@@ -481,6 +582,7 @@ fun <T : Media> MosaicMediaGrid(
                 span = { idx ->
                     when (val item = displayItems[idx]) {
                         is MosaicDisplayItem.HeaderItem -> GridItemSpan(maxLineSpan)
+                        is MosaicDisplayItem.NaturalRowItem -> GridItemSpan(maxLineSpan)
                         is MosaicDisplayItem.BigTileItem -> GridItemSpan(
                             safeMosaicSpan(item.dynamicSpan, safeColumns)
                         )
