@@ -63,6 +63,7 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.zIndex
 import com.dot.gallery.domain.model.Media
+import com.dot.gallery.data.model.MediaMetadataState
 import com.dot.gallery.domain.model.MediaItem
 import com.dot.gallery.domain.model.MosaicDisplayItem
 import com.dot.gallery.domain.model.TimelineDateSource
@@ -216,10 +217,12 @@ fun <T : Media> rememberMosaicDisplayItems(
     mappedData: List<MediaItem<T>>,
     columns: Int,
     allowHeaders: Boolean,
-): List<MosaicDisplayItem<T>> = remember(mappedData, allowHeaders, columns) {
+    metadataState: State<MediaMetadataState>? = null,
+): List<MosaicDisplayItem<T>> = remember(mappedData, allowHeaders, columns, metadataState?.value?.metadata) {
     val items = if (allowHeaders) mappedData
     else mappedData.fastFilter { it is MediaItem.MediaViewItem<*> }
-    buildMosaicDisplayItems(items, columns)
+    if (metadataState == null) buildMosaicDisplayItems(items, columns)
+    else buildNaturalMosaicDisplayItems(items, columns, metadataState.value.metadataMap)
 }
 
 @Composable
@@ -229,8 +232,9 @@ fun <T : Media> rememberMosaicMonthSegments(
     allowHeaders: Boolean,
     leadingItemCount: Int = 0,
     dateSource: TimelineDateSource = TimelineDateSource.CAPTURE_TIME,
+    metadataState: State<MediaMetadataState>? = null,
 ): MonthSegments {
-    val displayItems = rememberMosaicDisplayItems(mappedData, columns, allowHeaders)
+    val displayItems = rememberMosaicDisplayItems(mappedData, columns, allowHeaders, metadataState)
     return remember(displayItems, leadingItemCount, dateSource) {
         buildMonthSegments(
             count = displayItems.size,
@@ -238,6 +242,7 @@ fun <T : Media> rememberMosaicMonthSegments(
             isHeader = { displayItems[it] is MosaicDisplayItem.HeaderItem },
             timestampSecAt = { idx ->
                 when (val item = displayItems[idx]) {
+                    is MosaicDisplayItem.NaturalRowItem -> item.mediaItems.first().media.timestampFor(dateSource)
                     is MosaicDisplayItem.BigTileItem -> item.mediaItem.media.timestampFor(dateSource)
                     is MosaicDisplayItem.QuadTileItem -> item.mediaItems.first().media.timestampFor(dateSource)
                     is MosaicDisplayItem.PairTileItem -> item.mediaItems.first().media.timestampFor(dateSource)
