@@ -555,7 +555,10 @@ fun <T : Media> MosaicMediaGrid(
                 when (val item = displayItems[idx]) {
                     is MosaicDisplayItem.NaturalRowItem -> {
                         val rowAspectSum = item.aspectRatios.sum()
-                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        BoxWithConstraints(
+                            modifier = Modifier.fillMaxWidth()
+                                .then(if (animateItems) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = if (scrolling) null else spring()) else Modifier)
+                        ) {
                             val rowSpacing = 1.dp
                             val availableWidth = maxWidth - rowSpacing * (item.mediaItems.size - 1)
                             val rowHeight = availableWidth / maxOf(rowAspectSum, safeColumns.toFloat())
