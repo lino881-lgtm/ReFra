@@ -12,6 +12,14 @@ sealed class MosaicDisplayItem<T : Media> {
         override val key = header.key
     }
 
+    /** A justified row of media tiles, each retaining its source aspect ratio. */
+    data class NaturalRowItem<T : Media>(
+        val mediaItems: List<MediaItem.MediaViewItem<T>>,
+        val aspectRatios: List<Float>,
+    ) : MosaicDisplayItem<T>() {
+        override val key = "mosaic_row_${mediaItems.first().key}_${mediaItems.last().key}"
+    }
+
     data class BigTileItem<T : Media>(
         val mediaItem: MediaItem.MediaViewItem<T>,
         val tileSize: BigTileSize,
