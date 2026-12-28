@@ -170,7 +170,7 @@ fun MosaicPinchZoomLayout(
                                     }
 
                                     // Keep a subtle continuous visual response between layout steps.
-                                    state.scaleAnimatable.snapTo(1f + (scale - 1f) * 0.12f)
+                                    scope.launch { state.scaleAnimatable.snapTo(1f + (scale - 1f) * 0.12f) }
                                     state.zoomProgress = when {
                                         scale > 1f -> ((scale - 1f) / 0.15f).coerceIn(0f, 1f)
                                         scale < 1f -> -((1f - scale) / 0.15f).coerceIn(0f, 1f)
