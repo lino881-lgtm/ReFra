@@ -410,49 +410,6 @@ fun <T : Media> MosaicMediaGrid(
         buildMap<String, List<Long>> {
             for (item in displayItems) {
                 when (item) {
-                    is MosaicDisplayItem.NaturalRowItem -> {
-                        val rowAspectSum = item.aspectRatios.sum()
-                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                            val rowHeight = maxWidth / maxOf(rowAspectSum, safeColumns.toFloat())
-                            Row(
-                                modifier = Modifier.fillMaxWidth().height(rowHeight),
-                                horizontalArrangement = Arrangement.spacedBy(1.dp),
-                            ) {
-                                item.mediaItems.forEachIndexed { index, mi ->
-                                    val ratio = item.aspectRatios[index]
-                                    with(sharedTransitionScope) {
-                                        MediaImage(
-                                            modifier = Modifier
-                                                .width(rowHeight * ratio)
-                                                .fillMaxHeight()
-                                                .mediaSharedElement(
-                                                    allowAnimation = canAnimate,
-                                                    media = mi.media,
-                                                    animatedVisibilityScope = animatedContentScope,
-                                                )
-                                                .then(if (animateItems) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = if (scrolling) null else spring()) else Modifier),
-                                            media = mi.media,
-                                            stackCount = mi.stackCount,
-                                            isCloudGroup = mi.isCloudGroup,
-                                            aspectRatio = ratio,
-                                            canClick = { canScroll },
-                                            onMediaClick = { onMediaClick(it) },
-                                            metadataState = metadataState,
-                                            onItemSelect = {
-                                                if (allowSelection) {
-                                                    feedbackManager.vibrate()
-                                                    selector.toggleSelectionById(
-                                                        mediaState = mediaState.value,
-                                                        mediaId = it.id,
-                                                    )
-                                                }
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
                     is MosaicDisplayItem.HeaderItem -> {}
                     is MosaicDisplayItem.NaturalRowItem -> put(item.key, item.mediaItems.map { it.media.id })
                     is MosaicDisplayItem.BigTileItem -> put(item.key, listOf(item.mediaItem.media.id))
@@ -596,6 +553,49 @@ fun <T : Media> MosaicMediaGrid(
                 }
             ) { idx ->
                 when (val item = displayItems[idx]) {
+                    is MosaicDisplayItem.NaturalRowItem -> {
+                        val rowAspectSum = item.aspectRatios.sum()
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val rowHeight = maxWidth / maxOf(rowAspectSum, safeColumns.toFloat())
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(rowHeight),
+                                horizontalArrangement = Arrangement.spacedBy(1.dp),
+                            ) {
+                                item.mediaItems.forEachIndexed { index, mi ->
+                                    val ratio = item.aspectRatios[index]
+                                    with(sharedTransitionScope) {
+                                        MediaImage(
+                                            modifier = Modifier
+                                                .width(rowHeight * ratio)
+                                                .fillMaxHeight()
+                                                .mediaSharedElement(
+                                                    allowAnimation = canAnimate,
+                                                    media = mi.media,
+                                                    animatedVisibilityScope = animatedContentScope,
+                                                )
+                                                .then(if (animateItems) Modifier.animateItem(fadeInSpec = null, fadeOutSpec = if (scrolling) null else spring()) else Modifier),
+                                            media = mi.media,
+                                            stackCount = mi.stackCount,
+                                            isCloudGroup = mi.isCloudGroup,
+                                            aspectRatio = ratio,
+                                            canClick = { canScroll },
+                                            onMediaClick = { onMediaClick(it) },
+                                            metadataState = metadataState,
+                                            onItemSelect = {
+                                                if (allowSelection) {
+                                                    feedbackManager.vibrate()
+                                                    selector.toggleSelectionById(
+                                                        mediaState = mediaState.value,
+                                                        mediaId = it.id,
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     is MosaicDisplayItem.HeaderItem -> {
                         TimelineHeaderItem(
                             header = item.header,
