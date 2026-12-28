@@ -1,0 +1,44 @@
+name: ReFra test APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/natural-mosaic
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Install pinned CMake
+        run: |
+          curl -fsSL "https://dl.google.com/android/repository/cmake-3.31.6-linux.zip" -o /tmp/cmake.zip
+          unzip -q /tmp/cmake.zip -d "$ANDROID_HOME/cmake/3.31.6"
+          "$ANDROID_HOME/cmake/3.31.6/bin/cmake" --version
+      - name: Prepare Gradle
+        run: |
+          chmod +x ./gradlew
+          echo "org.gradle.jvmargs=-Xmx4g -Dfile.encoding=UTF-8" >> gradle.properties
+          echo "org.gradle.workers.max=2" >> gradle.properties
+      - name: Build arm64 debug APK (NoML)
+        run: ./gradlew --no-daemon --build-cache :app:androidApp:assembleArm64-v8aNoMLDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ReFra-6.0.0-arm64-debug-NoML
+          path: app/androidApp/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
